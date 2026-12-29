@@ -1,30 +1,45 @@
-### Edge AI for drone vision: when is the big model worth running?
+# Edge AI · Computer Vision · Embedded ML
 
-I finished two master's degrees at TU Chemnitz in 2026, in Automotive Software Engineering and in
-Embedded Systems. My thesis was on dynamic model switching for real-time UAV inspection: a drone runs a
-small, fast detector on every frame and calls a larger, slower one only when it seems worth it. Since then
-I have kept pulling on that one question, mostly to find out where the idea stops paying off.
+**Making detectors fast enough for a drone, and working out when the big model is worth its energy.**
 
-Everything below is public. From Stage B on, each study was pre-registered: method and success criteria
-committed to Git before any result existed. Several came out negative, and the write-ups say so.
+M.Sc. Automotive Software Engineering · M.Sc. Embedded Systems, TU Chemnitz (2026) · Based in Germany
 
-| | Repository | Question | What I found |
-|---|---|---|---|
-| Thesis | [Dynamic_Model_Switching_For_RealTime_UAV_Inspection](https://github.com/tejachirravuri/Dynamic_Model_Switching_For_RealTime_UAV_Inspection) | Can per-frame switching between YOLO models help on inspection footage? | Yes, most on the harder domains. The payoff depends on the hardware: the large model takes 8.8x as long as the nano one on a Jetson Nano but only 1.3x on an RTX 5090, where switching saves no runtime once its own overhead is counted. Published at IEEE ISCSET 2026 ([paper](https://doi.org/10.1109/ISCSET70652.2026.11722958), [thesis](https://doi.org/10.60687/2026-0192)). |
-| A | [insulator-inspection-copilot](https://github.com/tejachirravuri/insulator-inspection-copilot) | What does an application around these detectors look like? | YOLO detection with fast-to-accurate switching, a vision-LLM second opinion that flags unclear cases for a human, and a tool-calling agent over maintenance manuals (hybrid retrieval with BM25 in SQL, MCP server). Was deployed on Azure. A prompt change, adopted under a rule fixed in advance, raised fully source-supported answers from 4/12 to 11/12 on held-out questions. |
-| B | [adaptive-switching](https://github.com/tejachirravuri/adaptive-switching) | Can the switching threshold be set from calibration data with a statistical guarantee? | The guarantee holds but is useless at this data size: it needs about 300 independent videos for a 1% risk target, and each calibration split had 22. A simpler signal (the small model's confidence on the current frame) did beat the thesis policy on Anti-UAV: 31% less projected energy at the same F1, though with no guarantee attached. |
-| B2 | same repo | Can an online controller keep risk or energy on target? | The energy-budget controller kept usage within 10% of its budget in 97.5% of Anti-UAV streams. The risk controller worked on the insulator videos (target met in 80% of runs vs 57%) but not on Anti-UAV, where errors are too rare to learn from. |
-| C | [counter-drone-switching](https://github.com/tejachirravuri/counter-drone-switching) | For counter-drone tracking, is tracker state a better switching signal than confidence? | No (+0.0006 state accuracy, CI includes 0). Running the large model on every frame added only +0.004. Most track failures happened on frames where the small model had found the drone. |
-| D | same repo | So fix the tracker instead? | Tracker changes alone, on the same detections, raised state accuracy from 0.714 to 0.782 at no extra detector energy. But outputting the small model's top box on every frame, with no tracker at all, also scores 0.782. The original tracker was throwing detections away. |
+[![IEEE paper](https://img.shields.io/badge/IEEE_ISCSET_2026-paper-00629B)](https://doi.org/10.1109/ISCSET70652.2026.11722958)
+[![Thesis](https://img.shields.io/badge/Master's_thesis-grade_1.0-2E7D32)](https://doi.org/10.60687/2026-0192)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![TensorRT](https://img.shields.io/badge/TensorRT-76B900?logo=nvidia&logoColor=white)
+![Jetson Nano](https://img.shields.io/badge/Jetson_Nano-76B900?logo=nvidia&logoColor=white)
+![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-005CED?logo=onnx&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_+_pgvector-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Azure](https://img.shields.io/badge/Azure-0078D4?logo=microsoftazure&logoColor=white)
 
-Splitting by video rather than by frame mattered more than I expected; neighbouring frames are almost the
-same image, and a frame-level split makes everything look better. The lesson that cost me the most was in
-Stage D. I compared the new tracker against the old one and never against having no tracker at all.
-When I finally ran that comparison, after the results were in, it changed what the result meant.
+## Highlights
 
-All energy numbers after the thesis are projections from detector energies I measured on a Jetson Nano
-(TensorRT FP16), not measurements of the running policies. Measuring the full pipeline on the device is
-the next step.
+- **Published research:** dynamic model switching for real-time UAV inspection, run on a Jetson Nano with
+  TensorRT FP16. There the large YOLO model takes 8.8x the small one's runtime; on an RTX 5090 only 1.3x,
+  and switching stops paying off.
+- **31% less projected energy** than my thesis's hand-tuned switching policy at the same F1, by switching on
+  the small model's current-frame confidence (Anti-UAV benchmark).
+- **Counter-drone tracking:** +0.068 state accuracy from tracker changes alone, at zero extra detector energy
+  (158 sequences, CI +0.056 to +0.080). A follow-up check showed per-frame detection does just as well, and
+  the write-up says so.
+- **LLM application on top of the detectors:** RAG over maintenance manuals (pgvector + BM25 in SQL), a
+  tool-calling agent, vision-LLM review and an MCP server, deployed on Azure. Fully source-supported answers
+  went from 4/12 to 11/12 on held-out questions.
+- **Every study after the thesis is pre-registered:** success criteria committed to Git before any result,
+  negative results published.
 
-**Tools I used here:** Python, PyTorch / Ultralytics YOLO, ONNX Runtime, TensorRT on Jetson Nano, NumPy,
-pandas, scikit-learn, FastAPI, PostgreSQL with pgvector, Claude API, Docker, GitHub Actions, Azure.
+## Projects
+
+| Project | What it is | Key result |
+|---|---|---|
+| [Dynamic Model Switching](https://github.com/tejachirravuri/Dynamic_Model_Switching_For_RealTime_UAV_Inspection) | Master's thesis code: per-frame switching between a fast and an accurate YOLO detector on UAV inspection video | Gains largest on the hardest footage; best policy depends on the domain, not the model family |
+| [Inspection Copilot](https://github.com/tejachirravuri/insulator-inspection-copilot) | YOLO + vision LLM + RAG agent + MCP server, FastAPI, Docker, CI, Azure | Keyword retrieval MRR@10 0.33 → 0.60 with BM25; 41 tests |
+| [Adaptive Switching](https://github.com/tejachirravuri/adaptive-switching) | Calibrated and online escalation thresholds (conformal risk control, energy-budget controller) | Energy budget held within ±10% in 97.5% of Anti-UAV streams; 31% energy saving vs the thesis policy |
+| [Counter-Drone Switching](https://github.com/tejachirravuri/counter-drone-switching) | Track-aware escalation and tracker tuning on Anti-UAV (29,489 frames) | Tracker fixes +0.068 state accuracy; the large model on every frame adds only +0.004 |
+
+*Energy figures after the thesis are projections from detector energies measured on a Jetson Nano. On-device
+measurement of the full pipeline is next.*
